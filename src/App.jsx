@@ -1485,5 +1485,5 @@ function App() {
     </BrowserRouter>
   );
 }
-
+<BrowserRouter basename="/beauty-ecommerce"></BrowserRouter>
 export default App;

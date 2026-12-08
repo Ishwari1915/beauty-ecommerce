@@ -3,6 +3,25 @@ import React, { useState } from "react";
 import "./Admin.css";
 
 function Admin() {
+    const [adminLoggedIn, setAdminLoggedIn] = useState(false);
+
+const [adminPassword, setAdminPassword] = useState("");
+
+const loginAdmin = (e) => {
+  e.preventDefault();
+
+  if (adminPassword === "Beauty@123") {
+    sessionStorage.setItem("beautyBlissAdmin", "true");
+    setAdminLoggedIn(true);
+  } else {
+    alert("Incorrect Admin Password!");
+  }
+};
+
+const logoutAdmin = () => {
+  sessionStorage.removeItem("beautyBlissAdmin");
+  setAdminLoggedIn(false);
+};
   const [products, setProducts] = useState([
     { id: 1, name: "Lakme Foundation", price: 599, category: "Makeup" },
     { id: 2, name: "Mamaearth Face Wash", price: 299, category: "Skincare" },
@@ -43,6 +62,25 @@ function Admin() {
     setProducts(products.filter((p) => p.id !== id));
   };
 
+  if (!adminLoggedIn) {
+  return (
+    <div className="admin-login">
+      <h2>Beauty Bliss Admin Login</h2>
+
+      <form onSubmit={loginAdmin}>
+        <input
+          type="password"
+          placeholder="Enter Admin Password"
+          value={adminPassword}
+          onChange={(e) => setAdminPassword(e.target.value)}
+        />
+
+        <button type="submit">Login as Admin</button>
+      </form>
+    </div>
+  );
+}
+
   return (
     <div className="admin-container">
 
@@ -65,11 +103,14 @@ function Admin() {
 
       <main className="admin-main">
 
-        <header className="admin-header">
-          <h2>{activePage}</h2>
-          <span>Welcome, Admin 👋</span>
-        </header>
+       <header className="admin-header">
+  <h2>{activePage}</h2>
+  <span>Welcome, Admin 👋</span>
 
+  <button onClick={logoutAdmin}>
+    Logout
+  </button>
+</header>
         {activePage === "Dashboard" && (
           <>
             <div className="admin-cards">

@@ -16,43 +16,36 @@ const initialProducts = [
   { id: 3, name: "Face Toner", category: "Skincare", price: 349, image: "/images/facetoner.jpeg" },
   { id: 4, name: "Sunscreen", category: "Skincare", price: 399, image: "/images/sunscreen.jpeg" },
   { id: 5, name: "Face Cream", category: "Skincare", price: 450, image: "/images/face_cream.jpeg" },
-
   { id: 6, name: "Foundation", category: "Makeup", price: 699, image: "/images/foundation.jpeg" },
   { id: 7, name: "Blush", category: "Makeup", price: 399, image: "/images/blush.jpeg" },
   { id: 8, name: "Eyeshadow", category: "Makeup", price: 599, image: "/images/eyeshadow.jpeg" },
   { id: 9, name: "Mascara", category: "Makeup", price: 299, image: "/images/mascara.jpeg" },
   { id: 10, name: "Compact Powder", category: "Makeup", price: 449, image: "/images/compact.jpeg" },
   { id: 11, name: "Eyebrow Pencil", category: "Makeup", price: 199, image: "/images/eyebrow_pencil.jpeg" },
-
   { id: 12, name: "Shampoo", category: "Haircare", price: 349, image: "/images/shampoo.jpeg" },
   { id: 13, name: "Conditioner", category: "Haircare", price: 299, image: "/images/conditioner.jpeg" },
   { id: 14, name: "Hair Serum", category: "Haircare", price: 399, image: "/images/hairserum.jpeg" },
   { id: 15, name: "Hair Mask", category: "Haircare", price: 499, image: "/images/hairmask.jpeg" },
   { id: 16, name: "Hair Oil", category: "Haircare", price: 249, image: "/images/hairoil.jpeg" },
-
   { id: 17, name: "Makeup Brush", category: "Accessories", price: 299, image: "/images/brushes.jpeg" },
   { id: 18, name: "Beauty Blender", category: "Accessories", price: 199, image: "/images/blender.jpeg" },
   { id: 19, name: "Makeup Remover", category: "Accessories", price: 349, image: "/images/makeup_remover.jpeg" },
   { id: 20, name: "Nail Polish", category: "Accessories", price: 149, image: "/images/nailpolish.jpeg" },
-
   { id: 21, name: "Lipstick", category: "Makeup", price: 299, image: "/images/lipstick.jpeg" },
   { id: 22, name: "Lip Gloss", category: "Makeup", price: 249, image: "/images/lipgloss.jpeg" },
   { id: 23, name: "Highlighter", category: "Makeup", price: 399, image: "/images/highlighter.jpeg" },
   { id: 24, name: "Kajal", category: "Makeup", price: 199, image: "/images/kajal.jpeg" },
   { id: 25, name: "Makeup Primer", category: "Makeup", price: 449, image: "/images/primer.jpeg" },
-
   { id: 26, name: "Moisturizer", category: "Skincare", price: 349, image: "/images/moisturizer.jpeg" },
   { id: 27, name: "Aloe Vera Gel", category: "Skincare", price: 199, image: "/images/aloevera.jpeg" },
   { id: 28, name: "Face Scrub", category: "Skincare", price: 249, image: "/images/facescrub.jpeg" },
   { id: 29, name: "Face Mask", category: "Skincare", price: 299, image: "/images/facemask.jpeg" },
   { id: 30, name: "Under Eye Cream", category: "Skincare", price: 399, image: "/images/undereye.jpeg" },
-
   { id: 31, name: "Hair Spray", category: "Haircare", price: 299, image: "/images/hairspray.jpeg" },
   { id: 32, name: "Dry Shampoo", category: "Haircare", price: 349, image: "/images/dryshampoo.jpeg" },
   { id: 33, name: "Conditioner Spray", category: "Haircare", price: 299, image: "/images/conditionerspray.jpeg" },
   { id: 34, name: "Hair Gel", category: "Haircare", price: 199, image: "/images/hairgel.jpeg" },
   { id: 35, name: "Hair Growth Oil", category: "Haircare", price: 399, image: "/images/hairgrowthoil.jpeg" },
-
   { id: 36, name: "Nail File", category: "Accessories", price: 99, image: "/images/nailfile.jpeg" },
   { id: 37, name: "Nail Cutter", category: "Accessories", price: 149, image: "/images/nailcutter.jpeg" },
   { id: 38, name: "Eyelash Curler", category: "Accessories", price: 199, image: "/images/eyelashcurler.jpeg" },
@@ -63,8 +56,6 @@ const initialProducts = [
 const trackingSteps = [
   "Order Placed",
   "Order Confirmed",
-  "Processing",
-  "Packed",
   "Shipped",
   "Out for Delivery",
   "Delivered"
@@ -82,6 +73,16 @@ function Home({ products, orders }) {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [showCheckout, setShowCheckout] = useState(false);
+  useEffect(() => {
+  if (showCheckout) {
+    setTimeout(() => {
+      document.getElementById("checkout-section")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start"
+      });
+    }, 200);
+  }
+}, [showCheckout]);
 
   const [loggedInUser, setLoggedInUser] = useState(() =>
     JSON.parse(localStorage.getItem("beautyBlissLoggedIn") || "null")
@@ -246,7 +247,6 @@ function Home({ products, orders }) {
             </>
           )}
 
-          <Link to="/admin">Admin</Link>
         </div>
       </nav>
 
@@ -373,7 +373,7 @@ function Home({ products, orders }) {
 
       {/* CHECKOUT */}
       {showCheckout && (
-        <section className="checkout-section">
+        <section className="checkout-section" id="checkout-section">
           <h2>Checkout</h2>
 
           <form onSubmit={placeOrder}>
@@ -450,7 +450,7 @@ function Home({ products, orders }) {
 
       {/* MY ORDERS AND ORDER TRACKING */}
       {loggedInUser && (
-        <section className="cart-section" id="my-orders">
+        <section className="cart-section order-tracking-section" id="my-orders">
           <h1>My Orders & Track Order</h1>
 
           {myOrders.length === 0 ? (
@@ -462,12 +462,7 @@ function Home({ products, orders }) {
               return (
                 <div
                   key={order.orderId}
-                  className="cart-item"
-                  style={{
-                    display: "block",
-                    marginBottom: "25px",
-                    padding: "20px"
-                  }}
+                  className="order-tracking-card"
                 >
                   <h2>Order ID: {order.orderId}</h2>
                   <p>Order Date: {order.orderDate}</p>
@@ -515,13 +510,45 @@ function Home({ products, orders }) {
                     ))}
                   </div>
 
-                  <h3>Products</h3>
+                  <h3 className="ordered-products-title">Products in this Order</h3>
 
-                  {order.items?.map(item => (
-                    <p key={item.id}>
-                      {item.name} × {item.quantity}
-                    </p>
-                  ))}
+                  <div className="ordered-products-grid">
+                    {(order.items || []).map((item, index) => {
+                      const matchingProduct = products.find(
+                        product => String(product.id) === String(item.id)
+                      );
+
+                      const productImage = item.image || matchingProduct?.image;
+                      const productPrice = item.price ?? matchingProduct?.price;
+
+                      return (
+                        <div
+                          className="ordered-product-card"
+                          key={`${item.id || item.name}-${index}`}
+                        >
+                          {productImage ? (
+                            <img
+                              src={productImage}
+                              alt={item.name || "Ordered product"}
+                              onError={e => {
+                                e.currentTarget.style.display = "none";
+                              }}
+                            />
+                          ) : (
+                            <div className="ordered-product-no-image">No Image</div>
+                          )}
+
+                          <div className="ordered-product-details">
+                            <h4>{item.name}</h4>
+                            <p>Quantity: {item.quantity || 1}</p>
+                            {productPrice !== undefined && (
+                              <p>Price: ₹{productPrice}</p>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })
@@ -810,6 +837,19 @@ function LoginRegister() {
 
 // ADMIN DASHBOARD
 function Admin({ products, setProducts }) {
+  const [adminLoggedIn, setAdminLoggedIn] = useState(false);
+const [adminPassword, setAdminPassword] = useState("");
+
+const loginAdmin = (e) => {
+  e.preventDefault();
+
+  if (adminPassword === "Beauty@123") {
+    setAdminLoggedIn(true);
+  } else {
+    alert("Wrong Password!");
+    setAdminPassword("");
+  }
+};
   const [activePage, setActivePage] = useState("Dashboard");
 
   const [newProduct, setNewProduct] = useState({
@@ -892,7 +932,41 @@ function Admin({ products, setProducts }) {
           }
         ];
       }
+if (!adminLoggedIn) {
+  return (
+    <div style={{
+      minHeight: "100vh",
+      display: "flex",
+      justifyContent: "center",
+      alignItems: "center",
+      background: "#fff5f8"
+    }}>
+      <form onSubmit={loginAdmin} style={{
+        background: "white",
+        padding: "35px",
+        borderRadius: "12px",
+        textAlign: "center"
+      }}>
+        <h2>Beauty Bliss Admin Login</h2>
 
+        <input
+          type="password"
+          placeholder="Enter Admin Password"
+          value={adminPassword}
+          onChange={(e) => setAdminPassword(e.target.value)}
+          required
+          style={{ padding: "12px", margin: "20px 0" }}
+        />
+
+        <br />
+
+        <button type="submit">
+          Login as Admin
+        </button>
+      </form>
+    </div>
+  );
+}
       return updatedOrder;
     });
 
@@ -1239,8 +1313,6 @@ function Admin({ products, setProducts }) {
                     {[
                       "Order Placed",
                       "Order Confirmed",
-                      "Processing",
-                      "Packed",
                       "Shipped",
                       "Out for Delivery",
                       "Delivered",

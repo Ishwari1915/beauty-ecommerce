@@ -12,7 +12,20 @@ import {
 // IMAGE PATH
 const IMAGE_BASE = import.meta.env.BASE_URL + "images/";
 
-// IMAGE PATH FIX FUNCTION
+// STORAGE HELPERS
+const getStorage = (key, fallback = []) => {
+  try {
+    const value = localStorage.getItem(key);
+    return value ? JSON.parse(value) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+const saveStorage = (key, value) => {
+  localStorage.setItem(key, JSON.stringify(value));
+};
+
 const getImageUrl = (image) => {
   if (!image) return IMAGE_BASE + "faceserum.jpeg";
 
@@ -85,7 +98,7 @@ function Home({ products, orders }) {
   const location = useLocation();
 
   const [cart, setCart] = useState(() =>
-    JSON.parse(localStorage.getItem("beautyBlissCart") || "[]")
+    getStorage("beautyBlissCart", [])
   );
 
   const [search, setSearch] = useState("");
@@ -93,36 +106,42 @@ function Home({ products, orders }) {
   const [showCheckout, setShowCheckout] = useState(false);
 
   const [loggedInUser, setLoggedInUser] = useState(() =>
-    JSON.parse(localStorage.getItem("beautyBlissLoggedIn") || "null")
+    getStorage("beautyBlissLoggedIn", null)
   );
 
   useEffect(() => {
-    localStorage.setItem("beautyBlissCart", JSON.stringify(cart));
+    saveStorage("beautyBlissCart", cart);
   }, [cart]);
 
-  // LOGIN NANTAR CHECKOUT OPEN KARNE
   useEffect(() => {
     if (location.state?.openCheckout && loggedInUser) {
       setShowCheckout(true);
-      window.history.replaceState({}, document.title);
+      navigate("/", { replace: true, state: {} });
     }
-  }, [location.state, loggedInUser]);
+  }, [location.state, loggedInUser, navigate]);
 
-  // CHECKOUT OPEN ZALYAVAR AUTOMATIC SCROLL
+  useEffect(() => {
+    const refreshUser = () => {
+      setLoggedInUser(getStorage("beautyBlissLoggedIn", null));
+    };
+
+    window.addEventListener("userUpdated", refreshUser);
+
+    return () => {
+      window.removeEventListener("userUpdated", refreshUser);
+    };
+  }, []);
+
   useEffect(() => {
     if (showCheckout) {
-      const checkoutTimer = setTimeout(() => {
-        const checkoutElement = document.getElementById("checkout-section");
-
-        if (checkoutElement) {
-          checkoutElement.scrollIntoView({
-            behavior: "smooth",
-            block: "start"
-          });
-        }
+      const timer = setTimeout(() => {
+        document.getElementById("checkout-section")?.scrollIntoView({
+          behavior: "smooth",
+          block: "start"
+        });
       }, 150);
 
-      return () => clearTimeout(checkoutTimer);
+      return () => clearTimeout(timer);
     }
   }, [showCheckout]);
 
@@ -132,17 +151,19 @@ function Home({ products, orders }) {
       image: getImageUrl(product.image)
     };
 
-    const existing = cart.find(item => item.id === product.id);
+    setCart(prev => {
+      const existing = prev.find(item => item.id === product.id);
 
-    if (existing) {
-      setCart(cart.map(item =>
-        item.id === product.id
-          ? { ...item, quantity: (item.quantity || 1) + 1 }
-          : item
-      ));
-    } else {
-      setCart([...cart, { ...productToAdd, quantity: 1 }]);
-    }
+      if (existing) {
+        return prev.map(item =>
+          item.id === product.id
+            ? { ...item, quantity: (item.quantity || 1) + 1 }
+            : item
+        );
+      }
+
+      return [...prev, { ...productToAdd, quantity: 1 }];
+    });
 
     alert(product.name + " added to cart!");
   };
@@ -153,7 +174,8 @@ function Home({ products, orders }) {
   );
 
   const total = cart.reduce(
-    (sum, item) => sum + item.price * (item.quantity || 1), 0
+    (sum, item) => sum + item.price * (item.quantity || 1),
+    0
   );
 
   const proceedToCheckout = () => {
@@ -162,9 +184,7 @@ function Home({ products, orders }) {
       return;
     }
 
-    const user = JSON.parse(
-      localStorage.getItem("beautyBlissLoggedIn") || "null"
-    );
+    const user = getStorage("beautyBlissLoggedIn", null);
 
     if (!user) {
       alert("Please Login or Register before placing your order.");
@@ -179,9 +199,7 @@ function Home({ products, orders }) {
   const placeOrder = (e) => {
     e.preventDefault();
 
-    const user = JSON.parse(
-      localStorage.getItem("beautyBlissLoggedIn") || "null"
-    );
+    const user = getStorage("beautyBlissLoggedIn", null);
 
     if (!user) {
       navigate("/login", { state: { checkout: true } });
@@ -206,58 +224,54 @@ function Home({ products, orders }) {
       },
 
       paymentMethod: formData.get("payment"),
+
       items: cart.map(item => ({
         ...item,
         image: getImageUrl(item.image)
       })),
-      totalAmount: total,
 
+      totalAmount: total,
       status: "Order Placed",
       courierName: "",
       trackingNumber: "",
       shippingDate: "",
       expectedDeliveryDate: "",
 
-      statusHistory: [
-        {
-          status: "Order Placed",
-          date: new Date().toLocaleString()
-        }
-      ]
+      statusHistory: [{
+        status: "Order Placed",
+        date: new Date().toLocaleString()
+      }]
     };
 
-    const updatedOrders = [
-      newOrder,
-      ...JSON.parse(localStorage.getItem("beautyBlissOrders") || "[]")
-    ];
+    const allOrders = getStorage("beautyBlissOrders", []);
+    allOrders.push(newOrder);
 
-    localStorage.setItem(
-      "beautyBlissOrders",
-      JSON.stringify(updatedOrders)
-    );
-
+    saveStorage("beautyBlissOrders", allOrders);
     window.dispatchEvent(new Event("ordersUpdated"));
 
     alert("Order Placed Successfully! Your Order ID: " + newOrder.orderId);
 
     setCart([]);
+    saveStorage("beautyBlissCart", []);
     setShowCheckout(false);
-    localStorage.removeItem("beautyBlissCart");
+    e.currentTarget.reset();
   };
 
   const logout = () => {
     localStorage.removeItem("beautyBlissLoggedIn");
     setLoggedInUser(null);
+    window.dispatchEvent(new Event("userUpdated"));
     alert("Logged out successfully!");
   };
 
   const myOrders = orders.filter(
-    order => order.customer?.email === loggedInUser?.email
+    order =>
+      order.customer?.email?.toLowerCase() ===
+      loggedInUser?.email?.toLowerCase()
   );
 
   return (
     <div>
-      {/* NAVBAR */}
       <nav className="navbar">
         <h2>Beauty Bliss</h2>
 
@@ -270,6 +284,9 @@ function Home({ products, orders }) {
 
           {loggedInUser && <a href="#my-orders">My Orders</a>}
 
+          {/* ADMIN LINK NEXT TO LOGIN */}
+          <Link to="/bb-owner-control-7391">Admin</Link>
+
           {loggedInUser ? (
             <>
               <span>Hi, {loggedInUser.name}</span>
@@ -281,12 +298,9 @@ function Home({ products, orders }) {
               <Link to="/register">Register</Link>
             </>
           )}
-
-          {/* CUSTOMER NAVBAR MADHE ADMIN LINK NAHI */}
         </div>
       </nav>
 
-      {/* HERO */}
       <section className="hero" id="home">
         <h1>Discover Your Beauty</h1>
         <p>Explore the best beauty, makeup and skincare products.</p>
@@ -295,7 +309,6 @@ function Home({ products, orders }) {
         </a>
       </section>
 
-      {/* PRODUCTS */}
       <section className="products" id="products">
         <h1>Our Beauty Collection</h1>
 
@@ -347,7 +360,6 @@ function Home({ products, orders }) {
         </div>
       </section>
 
-      {/* SHOPPING CART */}
       <section className="cart-section" id="cart">
         <h1>My Shopping Cart</h1>
 
@@ -395,9 +407,9 @@ function Home({ products, orders }) {
 
                   <button
                     className="remove-btn"
-                    onClick={() => setCart(prev =>
-                      prev.filter(p => p.id !== item.id)
-                    )}
+                    onClick={() =>
+                      setCart(prev => prev.filter(p => p.id !== item.id))
+                    }
                   >
                     Remove
                   </button>
@@ -418,7 +430,6 @@ function Home({ products, orders }) {
         )}
       </section>
 
-      {/* CHECKOUT */}
       {showCheckout && (
         <section
           className="checkout-section"
@@ -442,6 +453,7 @@ function Home({ products, orders }) {
               type="tel"
               placeholder="Mobile Number"
               pattern="[0-9]{10}"
+              defaultValue={loggedInUser?.mobile || ""}
               required
             />
 
@@ -499,7 +511,6 @@ function Home({ products, orders }) {
         </section>
       )}
 
-      {/* MY ORDERS AND ORDER TRACKING */}
       {loggedInUser && (
         <section className="cart-section order-tracking-section" id="my-orders">
           <h1>My Orders & Track Order</h1>
@@ -511,30 +522,16 @@ function Home({ products, orders }) {
               const currentStep = trackingSteps.indexOf(order.status);
 
               return (
-                <div
-                  key={order.orderId}
-                  className="order-tracking-card"
-                >
+                <div key={order.orderId} className="order-tracking-card">
                   <h2>Order ID: {order.orderId}</h2>
                   <p>Order Date: {order.orderDate}</p>
                   <h3>Current Status: {order.status}</h3>
                   <p>Total Amount: ₹{order.totalAmount}</p>
 
-                  {order.courierName && (
-                    <p>Courier: {order.courierName}</p>
-                  )}
-
-                  {order.trackingNumber && (
-                    <p>Tracking Number: {order.trackingNumber}</p>
-                  )}
-
-                  {order.shippingDate && (
-                    <p>Shipping Date: {order.shippingDate}</p>
-                  )}
-
-                  {order.expectedDeliveryDate && (
-                    <p>Expected Delivery: {order.expectedDeliveryDate}</p>
-                  )}
+                  {order.courierName && <p>Courier: {order.courierName}</p>}
+                  {order.trackingNumber && <p>Tracking Number: {order.trackingNumber}</p>}
+                  {order.shippingDate && <p>Shipping Date: {order.shippingDate}</p>}
+                  {order.expectedDeliveryDate && <p>Expected Delivery: {order.expectedDeliveryDate}</p>}
 
                   <h3>Track Your Order</h3>
 
@@ -564,42 +561,31 @@ function Home({ products, orders }) {
                   <h3 className="ordered-products-title">Products in this Order</h3>
 
                   <div className="ordered-products-grid">
-                    {(order.items || []).map((item, index) => {
-                      const matchingProduct = products.find(
-                        product => String(product.id) === String(item.id)
-                      );
+                    {(order.items || []).map((item, index) => (
+                      <div
+                        className="ordered-product-card"
+                        key={`${item.id || item.name}-${index}`}
+                      >
+                        {item.image ? (
+                          <img
+                            src={getImageUrl(item.image)}
+                            alt={item.name || "Ordered product"}
+                            onError={e => {
+                              e.currentTarget.onerror = null;
+                              e.currentTarget.style.display = "none";
+                            }}
+                          />
+                        ) : (
+                          <div className="ordered-product-no-image">No Image</div>
+                        )}
 
-                      const productImage = matchingProduct?.image || item.image;
-                      const productPrice = item.price ?? matchingProduct?.price;
-
-                      return (
-                        <div
-                          className="ordered-product-card"
-                          key={`${item.id || item.name}-${index}`}
-                        >
-                          {productImage ? (
-                            <img
-                              src={getImageUrl(productImage)}
-                              alt={item.name || "Ordered product"}
-                              onError={e => {
-                                e.currentTarget.onerror = null;
-                                e.currentTarget.style.display = "none";
-                              }}
-                            />
-                          ) : (
-                            <div className="ordered-product-no-image">No Image</div>
-                          )}
-
-                          <div className="ordered-product-details">
-                            <h4>{item.name}</h4>
-                            <p>Quantity: {item.quantity || 1}</p>
-                            {productPrice !== undefined && (
-                              <p>Price: ₹{productPrice}</p>
-                            )}
-                          </div>
+                        <div className="ordered-product-details">
+                          <h4>{item.name}</h4>
+                          <p>Quantity: {item.quantity || 1}</p>
+                          <p>Price: ₹{item.price}</p>
                         </div>
-                      );
-                    })}
+                      </div>
+                    ))}
                   </div>
                 </div>
               );
@@ -608,7 +594,6 @@ function Home({ products, orders }) {
         </section>
       )}
 
-      {/* ABOUT */}
       <section
         className="about"
         id="about"
@@ -628,7 +613,6 @@ function Home({ products, orders }) {
         </p>
       </section>
 
-      {/* CONTACT */}
       <footer id="contact">
         <h2>Beauty Bliss</h2>
         <p>Contact: 9876543210</p>
@@ -657,76 +641,66 @@ function LoginRegister() {
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    const users = JSON.parse(
-      localStorage.getItem("beautyBlissUsers") || "[]"
-    );
+    const users = getStorage("beautyBlissUsers", []);
+    const email = form.email.trim().toLowerCase();
 
     if (isRegisterPage) {
       const existingUser = users.find(
-        user => user.email.toLowerCase() === form.email.toLowerCase()
+        user => user.email?.trim().toLowerCase() === email
       );
 
       if (existingUser) {
         alert("This email is already registered. Please Login.");
-        navigate("/login", {
-          state: { checkout: checkoutRequested }
-        });
         return;
       }
 
       const newUser = {
-        name: form.name,
-        mobile: form.mobile,
-        email: form.email,
-        password: form.password
+        id: Date.now(),
+        name: form.name.trim(),
+        mobile: form.mobile.trim(),
+        email,
+        password: form.password,
+        createdAt: new Date().toISOString()
       };
 
-      users.push(newUser);
+      const updatedUsers = [...users, newUser];
 
-      localStorage.setItem(
-        "beautyBlissUsers",
-        JSON.stringify(users)
-      );
+      saveStorage("beautyBlissUsers", updatedUsers);
 
-      localStorage.setItem(
-        "beautyBlissLoggedIn",
-        JSON.stringify({
-          name: newUser.name,
-          email: newUser.email,
-          mobile: newUser.mobile
-        })
-      );
+      saveStorage("beautyBlissLoggedIn", {
+        name: newUser.name,
+        email: newUser.email,
+        mobile: newUser.mobile
+      });
+
+      // REFRESH ADMIN CUSTOMER LIST
+      window.dispatchEvent(new Event("customersUpdated"));
+      window.dispatchEvent(new Event("userUpdated"));
 
       alert("Registration Successful!");
 
-      navigate("/", {
-        state: { openCheckout: checkoutRequested }
-      });
+    } else {
+      const existingUser = users.find(
+        user =>
+          user.email?.trim().toLowerCase() === email &&
+          user.password === form.password
+      );
 
-      return;
-    }
+      if (!existingUser) {
+        alert("Invalid Email or Password!");
+        return;
+      }
 
-    const existingUser = users.find(
-      user =>
-        user.email.toLowerCase() === form.email.toLowerCase() &&
-        user.password === form.password
-    );
-
-    if (!existingUser) {
-      alert("Invalid Email or Password!");
-      return;
-    }
-
-    localStorage.setItem(
-      "beautyBlissLoggedIn",
-      JSON.stringify({
+      saveStorage("beautyBlissLoggedIn", {
         name: existingUser.name,
         email: existingUser.email,
         mobile: existingUser.mobile
-      })
-    );
+      });
 
-    alert("Login Successful!");
+      window.dispatchEvent(new Event("userUpdated"));
+
+      alert("Login Successful!");
+    }
 
     navigate("/", {
       state: { openCheckout: checkoutRequested }
@@ -899,22 +873,32 @@ function Admin({ products, setProducts }) {
   });
 
   const [showOrders, setShowOrders] = useState(() =>
-    JSON.parse(localStorage.getItem("beautyBlissOrders") || "[]")
+    getStorage("beautyBlissOrders", [])
   );
 
+  const [registeredUsers, setRegisteredUsers] = useState(() =>
+    getStorage("beautyBlissUsers", [])
+  );
+
+  // REFRESH CUSTOMER AND ORDER DATA
   useEffect(() => {
-    const updateOrders = () => {
-      setShowOrders(
-        JSON.parse(localStorage.getItem("beautyBlissOrders") || "[]")
-      );
+    const refreshData = () => {
+      setShowOrders(getStorage("beautyBlissOrders", []));
+      setRegisteredUsers(getStorage("beautyBlissUsers", []));
     };
 
-    window.addEventListener("ordersUpdated", updateOrders);
-    window.addEventListener("storage", updateOrders);
+    refreshData();
+
+    window.addEventListener("ordersUpdated", refreshData);
+    window.addEventListener("customersUpdated", refreshData);
+    window.addEventListener("storage", refreshData);
+    window.addEventListener("focus", refreshData);
 
     return () => {
-      window.removeEventListener("ordersUpdated", updateOrders);
-      window.removeEventListener("storage", updateOrders);
+      window.removeEventListener("ordersUpdated", refreshData);
+      window.removeEventListener("customersUpdated", refreshData);
+      window.removeEventListener("storage", refreshData);
+      window.removeEventListener("focus", refreshData);
     };
   }, []);
 
@@ -923,7 +907,7 @@ function Admin({ products, setProducts }) {
 
     const product = {
       id: Date.now(),
-      name: newProduct.name,
+      name: newProduct.name.trim(),
       price: Number(newProduct.price),
       category: newProduct.category,
       image: getImageUrl(newProduct.image || "faceserum.jpeg")
@@ -948,11 +932,8 @@ function Admin({ products, setProducts }) {
     }
   };
 
-  // UPDATE ORDER DETAILS
   const updateOrder = (orderId, field, value) => {
-    const allOrders = JSON.parse(
-      localStorage.getItem("beautyBlissOrders") || "[]"
-    );
+    const allOrders = getStorage("beautyBlissOrders", []);
 
     const updatedOrders = allOrders.map(order => {
       if (order.orderId !== orderId) return order;
@@ -975,21 +956,14 @@ function Admin({ products, setProducts }) {
       return updatedOrder;
     });
 
-    localStorage.setItem(
-      "beautyBlissOrders",
-      JSON.stringify(updatedOrders)
-    );
-
+    saveStorage("beautyBlissOrders", updatedOrders);
     setShowOrders(updatedOrders);
     window.dispatchEvent(new Event("ordersUpdated"));
   };
 
   const revenue = showOrders.reduce(
-    (sum, order) => sum + Number(order.totalAmount || 0), 0
-  );
-
-  const registeredUsers = JSON.parse(
-    localStorage.getItem("beautyBlissUsers") || "[]"
+    (sum, order) => sum + Number(order.totalAmount || 0),
+    0
   );
 
   return (
@@ -1134,7 +1108,6 @@ function Admin({ products, setProducts }) {
           <span>Welcome, Admin 👋</span>
         </header>
 
-        {/* DASHBOARD */}
         {activePage === "Dashboard" && (
           <>
             <div className="admin-cards">
@@ -1166,7 +1139,6 @@ function Admin({ products, setProducts }) {
           </>
         )}
 
-        {/* ADD PRODUCT */}
         {activePage === "Add Product" && (
           <div className="admin-content">
             <h2>Add New Product</h2>
@@ -1221,7 +1193,6 @@ function Admin({ products, setProducts }) {
           </div>
         )}
 
-        {/* MANAGE PRODUCTS */}
         {activePage === "Products" && (
           <div className="admin-content">
             <h2>Manage Products</h2>
@@ -1259,7 +1230,6 @@ function Admin({ products, setProducts }) {
           </div>
         )}
 
-        {/* ORDERS AND DELIVERY MANAGEMENT */}
         {activePage === "Orders" && (
           <div className="admin-content">
             <h2>Customer Orders & Delivery Management</h2>
@@ -1372,7 +1342,6 @@ function Admin({ products, setProducts }) {
           </div>
         )}
 
-        {/* CUSTOMERS */}
         {activePage === "Customers" && (
           <div className="admin-content">
             <h2>Registered Customers</h2>
@@ -1383,21 +1352,27 @@ function Admin({ products, setProducts }) {
                   <th>Name</th>
                   <th>Email</th>
                   <th>Mobile</th>
+                  <th>Registered Date</th>
                 </tr>
               </thead>
 
               <tbody>
                 {registeredUsers.map((user, index) => (
-                  <tr key={index}>
+                  <tr key={user.id || index}>
                     <td>{user.name}</td>
                     <td>{user.email}</td>
                     <td>{user.mobile}</td>
+                    <td>
+                      {user.createdAt
+                        ? new Date(user.createdAt).toLocaleDateString()
+                        : "-"}
+                    </td>
                   </tr>
                 ))}
 
                 {registeredUsers.length === 0 && (
                   <tr>
-                    <td colSpan="3">No customers registered.</td>
+                    <td colSpan="4">No customers registered.</td>
                   </tr>
                 )}
               </tbody>
@@ -1412,15 +1387,12 @@ function Admin({ products, setProducts }) {
 // MAIN APP
 function App() {
   const [products, setProducts] = useState(() => {
-    const savedProducts = JSON.parse(
-      localStorage.getItem("beautyBlissProducts") || "null"
-    );
+    const savedProducts = getStorage("beautyBlissProducts", null);
 
     if (!savedProducts) {
       return initialProducts;
     }
 
-    // UPDATE OLD IMAGE PATHS IN SAVED PRODUCTS
     const initialProductsById = new Map(
       initialProducts.map(product => [String(product.id), product])
     );
@@ -1436,7 +1408,6 @@ function App() {
       };
     });
 
-    // ADD ANY MISSING INITIAL PRODUCTS
     initialProducts.forEach(product => {
       const exists = updatedProducts.some(
         saved => String(saved.id) === String(product.id)
@@ -1451,18 +1422,16 @@ function App() {
   });
 
   useEffect(() => {
-    localStorage.setItem("beautyBlissProducts", JSON.stringify(products));
+    saveStorage("beautyBlissProducts", products);
   }, [products]);
 
   const [orders, setOrders] = useState(() =>
-    JSON.parse(localStorage.getItem("beautyBlissOrders") || "[]")
+    getStorage("beautyBlissOrders", [])
   );
 
   useEffect(() => {
     const updateOrders = () => {
-      setOrders(
-        JSON.parse(localStorage.getItem("beautyBlissOrders") || "[]")
-      );
+      setOrders(getStorage("beautyBlissOrders", []));
     };
 
     window.addEventListener("ordersUpdated", updateOrders);
@@ -1492,7 +1461,6 @@ function App() {
           element={<LoginRegister />}
         />
 
-        {/* HIDDEN ADMIN URL - CUSTOMER NAVBAR MADHE LINK NAHI */}
         <Route
           path="/bb-owner-control-7391"
           element={
